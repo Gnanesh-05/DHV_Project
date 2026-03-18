@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Data Visualizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 45%, #ecfeff 100%);
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .card-shadow {
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #eef2ff;
+      color: #3730a3;
+    }
+    .dropzone {
+      border: 2px dashed #93c5fd;
+      transition: all 0.25s ease;
+    }
+    .dropzone:hover {
+      border-color: #2563eb;
+      transform: translateY(-1px);
+      box-shadow: 0 12px 24px rgba(37, 99, 235, 0.10);
+    }
+  </style>
+</head>
+<body class="font-sans text-slate-800">
+  <div class="max-w-7xl mx-auto px-4 py-10">
+    <header class="text-center mb-10">
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 shadow-sm mb-4">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span class="text-sm font-medium text-slate-700">Smart chart recommendation for your dataset</span>
+      </div>
+      <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900">Automated Data Visualization</h1>
+      <p class="mt-3 text-slate-600 text-lg max-w-2xl mx-auto">
+        Upload a CSV file and the website will suggest the best chart automatically based on your columns and data types.
+      </p>
+    </header>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-1 space-y-6">
+        <section class="glass rounded-3xl p-6 card-shadow">
+          <h2 class="text-xl font-bold mb-4">Upload Dataset</h2>
+          <label class="dropzone block rounded-2xl p-6 bg-white cursor-pointer text-center">
+            <input type="file" id="csvFile" accept=".csv" class="hidden" />
+            <div class="text-4xl mb-3">📁</div>
+            <p class="font-semibold text-slate-800">Choose CSV file</p>
+            <p class="text-sm text-slate-500 mt-1">Click here to upload your dataset</p>
+          </label>
+          <div id="fileName" class="mt-4 text-sm text-slate-600 font-medium"></div>
+        </section>
+
+        <section class="glass rounded-3xl p-6 card-shadow">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold">Dataset Summary</h2>
+            <span class="badge">Auto EDA</span>
+          </div>
+          <div id="summary" class="grid grid-cols-2 gap-4 text-sm">
+            <div class="bg-white rounded-2xl p-4">
+              <p class="text-slate-500">Rows</p>
+              <p id="rowCount" class="text-2xl font-bold mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4">
+              <p class="text-slate-500">Columns</p>
+              <p id="colCount" class="text-2xl font-bold mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4">
+              <p class="text-slate-500">Numeric</p>
+              <p id="numericCount" class="text-2xl font-bold mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4">
+              <p class="text-slate-500">Categorical</p>
+              <p id="categoricalCount" class="text-2xl font-bold mt-1">0</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="glass rounded-3xl p-6 card-shadow">
+          <h2 class="text-xl font-bold mb-4">Chart Suggestion</h2>
+          <div class="bg-white rounded-2xl p-4 border border-slate-100">
+            <p class="text-sm text-slate-500 mb-1">Recommended chart</p>
+            <p id="recommendedChart" class="text-2xl font-extrabold text-blue-700">No data yet</p>
+            <p id="reasonText" class="mt-3 text-sm text-slate-600 leading-6">
+              Upload a dataset to get automatic chart recommendation.
+            </p>
+          </div>
+          <button id="applyRecommendation" class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-2xl transition disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+            Apply Recommended Chart
+          </button>
+        </section>
+      </div>
+
+      <div class="lg:col-span-2 space-y-6">
+        <section class="glass rounded-3xl p-6 card-shadow">
+          <div class="flex flex-col md:flex-row md:items-end gap-4">
+            <div class="flex-1">
+              <label class="block text-sm font-semibold text-slate-700 mb-2">Chart Type</label>
+              <select id="chartType" class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                <option value="auto">Auto (Recommended)</option>
+                <option value="bar">Bar</option>
+                <option value="line">Line</option>
+                <option value="pie">Pie</option>
+                <option value="doughnut">Doughnut</option>
+                <option value="scatter">Scatter</option>
+                <option value="histogram">Histogram</option>
+              </select>
+            </div>
+            <div class="flex-1">
+              <label class="block text-sm font-semibold text-slate-700 mb-2">X Axis / Category</label>
+              <select id="xColumn" class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-400"></select>
+            </div>
+            <div class="flex-1">
+              <label class="block text-sm font-semibold text-slate-700 mb-2">Y Axis / Value</label>
+              <select id="yColumn" class="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-400"></select>
+            </div>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <button id="generateChart" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-5 py-3 rounded-2xl transition">
+              Generate Chart
+            </button>
+            <button id="downloadChart" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-5 py-3 rounded-2xl transition disabled:opacity-50" disabled>
+              Download Chart
+            </button>
+          </div>
+        </section>
+
+        <section class="glass rounded-3xl p-6 card-shadow">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-xl font-bold">Visualization</h2>
+            <span id="statusBadge" class="badge">Waiting for data</span>
+          </div>
+          <div class="bg-white rounded-3xl p-4 min-h-[460px] flex items-center justify-center">
+            <canvas id="myChart"></canvas>
+          </div>
+        </section>
+
+        <section class="glass rounded-3xl p-6 card-shadow">
+          <h2 class="text-xl font-bold mb-4">Columns Preview</h2>
+          <div id="columnPreview" class="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 text-sm text-slate-700">
+            <p class="text-slate-500">No dataset uploaded yet.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('csvFile');
+    const fileName = document.getElementById('fileName');
+    const chartType = document.getElementById('chartType');
+    const xColumn = document.getElementById('xColumn');
+    const yColumn = document.getElementById('yColumn');
+    const generateChart = document.getElementById('generateChart');
+    const downloadChart = document.getElementById('downloadChart');
+    const recommendedChart = document.getElementById('recommendedChart');
+    const reasonText = document.getElementById('reasonText');
+    const applyRecommendation = document.getElementById('applyRecommendation');
+    const statusBadge = document.getElementById('statusBadge');
+    const columnPreview = document.getElementById('columnPreview');
+
+    const rowCount = document.getElementById('rowCount');
+    const colCount = document.getElementById('colCount');
+    const numericCount = document.getElementById('numericCount');
+    const categoricalCount = document.getElementById('categoricalCount');
+
+    const ctx = document.getElementById('myChart').getContext('2d');
+
+    let rawData = [];
+    let headers = [];
+    let numericColumns = [];
+    let categoricalColumns = [];
+    let chart;
+    let lastRecommendation = 'bar';
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      fileName.textContent = `Selected file: ${file.name}`;
+      statusBadge.textContent = 'Reading dataset';
+
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        dynamicTyping: true,
+        complete: function(results) {
+          rawData = results.data.filter(row => Object.values(row).some(value => value !== null && value !== ''));
+          if (!rawData.length) {
+            alert('Dataset is empty or invalid. Please upload a valid CSV file.');
+            return;
+          }
+          headers = Object.keys(rawData[0]);
+          analyzeDataset();
+          populateSelectors();
+          const recommendation = suggestChart();
+          updateRecommendationUI(recommendation);
+          renderRecommendedChart(recommendation);
+          statusBadge.textContent = 'Dataset loaded';
+          downloadChart.disabled = false;
+          applyRecommendation.disabled = false;
+        }
+      });
+    });
+
+    function analyzeDataset() {
+      numericColumns = [];
+      categoricalColumns = [];
+
+      headers.forEach(header => {
+        const values = rawData.map(row => row[header]).filter(v => v !== null && v !== '' && v !== undefined);
+        const validNumbers = values.filter(v => typeof v === 'number' && !Number.isNaN(v));
+        const isNumeric = values.length > 0 && validNumbers.length / values.length >= 0.8;
+
+        if (isNumeric) {
+          numericColumns.push(header);
+        } else {
+          categoricalColumns.push(header);
+        }
+      });
+
+      rowCount.textContent = rawData.length;
+      colCount.textContent = headers.length;
+      numericCount.textContent = numericColumns.length;
+      categoricalCount.textContent = categoricalColumns.length;
+
+      renderColumnPreview();
+    }
+
+    function renderColumnPreview() {
+      columnPreview.innerHTML = '';
+      headers.forEach(header => {
+        const type = numericColumns.includes(header) ? 'Numeric' : 'Categorical';
+        const colorClass = type === 'Numeric' ? 'text-emerald-700 bg-emerald-50' : 'text-violet-700 bg-violet-50';
+        const div = document.createElement('div');
+        div.className = 'bg-white rounded-2xl p-4 border border-slate-100';
+        div.innerHTML = `
+          <div class="flex items-center justify-between gap-3">
+            <p class="font-semibold text-slate-800 truncate">${header}</p>
+            <span class="text-xs font-bold px-2 py-1 rounded-full ${colorClass}">${type}</span>
+          </div>
+        `;
+        columnPreview.appendChild(div);
+      });
+    }
+
+    function populateSelectors() {
+      xColumn.innerHTML = '';
+      yColumn.innerHTML = '';
+
+      headers.forEach(header => {
+        const optionX = document.createElement('option');
+        optionX.value = header;
+        optionX.textContent = header;
+        xColumn.appendChild(optionX);
+
+        const optionY = document.createElement('option');
+        optionY.value = header;
+        optionY.textContent = header;
+        yColumn.appendChild(optionY);
+      });
+
+      if (categoricalColumns.length && numericColumns.length) {
+        xColumn.value = categoricalColumns[0];
+        yColumn.value = numericColumns[0];
+      } else if (numericColumns.length >= 2) {
+        xColumn.value = numericColumns[0];
+        yColumn.value = numericColumns[1];
+      } else if (numericColumns.length === 1) {
+        xColumn.value = numericColumns[0];
+        yColumn.value = numericColumns[0];
+      }
+    }
+
+    function suggestChart() {
+      const numeric = numericColumns.length;
+      const categorical = categoricalColumns.length;
+
+      if (numeric >= 2 && categorical === 0) {
+        lastRecommendation = 'scatter';
+        return {
+          type: 'scatter',
+          reason: 'Your dataset has mostly numeric columns, so scatter chart is best to compare relationships between two numeric variables.'
+        };
+      }
+
+      if (numeric === 1 && categorical >= 1) {
+        const category = categoricalColumns[0];
+        const uniqueCount = new Set(rawData.map(row => row[category])).size;
+
+        if (uniqueCount <= 6) {
+          lastRecommendation = 'pie';
+          return {
+            type: 'pie',
+            reason: 'The dataset has one numeric column and a small number of categories, so pie chart is good to show proportion comparison.'
+          };
+        }
+
+        if (rawData.length > 20) {
+          lastRecommendation = 'bar';
+          return {
+            type: 'bar',
+            reason: 'The dataset has one numeric column and one categorical column with many rows, so bar chart is better for category-wise comparison.'
+          };
+        }
+
+        lastRecommendation = 'bar';
+        return {
+          type: 'bar',
+          reason: 'Bar chart is a clear choice for comparing one numeric value across categories.'
+        };
+      }
+
+      if (numeric === 1 && categorical === 0) {
+        lastRecommendation = 'histogram';
+        return {
+          type: 'histogram',
+          reason: 'The dataset contains one numeric column, so histogram is best to understand distribution and frequency.'
+        };
+      }
+
+      if (numeric >= 1 && categorical >= 2) {
+        lastRecommendation = 'bar';
+        return {
+          type: 'bar',
+          reason: 'The dataset contains mixed columns. Bar chart is the safest and clearest starting visualization.'
+        };
+      }
+
+      lastRecommendation = 'bar';
+      return {
+        type: 'bar',
+        reason: 'Bar chart is selected as a default general-purpose visualization.'
+      };
+    }
+
+    function updateRecommendationUI(recommendation) {
+      recommendedChart.textContent = recommendation.type.toUpperCase();
+      reasonText.textContent = recommendation.reason;
+      chartType.value = 'auto';
+    }
+
+    applyRecommendation.addEventListener('click', () => {
+      renderRecommendedChart(suggestChart());
+    });
+
+    generateChart.addEventListener('click', () => {
+      if (!rawData.length) {
+        alert('Please upload a dataset first.');
+        return;
+      }
+      renderSelectedChart();
+    });
+
+    downloadChart.addEventListener('click', () => {
+      if (!chart) return;
+      const link = document.createElement('a');
+      link.href = chart.toBase64Image('image/png', 1);
+      link.download = 'visualization.png';
+      link.click();
+    });
+
+    function renderRecommendedChart(recommendation) {
+      const type = recommendation.type;
+      chartType.value = 'auto';
+      renderChartByType(type);
+    }
+
+    function renderSelectedChart() {
+      const selectedType = chartType.value === 'auto' ? lastRecommendation : chartType.value;
+      renderChartByType(selectedType);
+    }
+
+    function renderChartByType(type) {
+      if (chart) chart.destroy();
+
+      const x = xColumn.value;
+      const y = yColumn.value;
+
+      if (type === 'scatter') {
+        const xNum = numericColumns.includes(x) ? x : numericColumns[0];
+        const yNum = numericColumns.includes(y) ? y : numericColumns[1] || numericColumns[0];
+        xColumn.value = xNum;
+        yColumn.value = yNum;
+
+        chart = new Chart(ctx, {
+          type: 'scatter',
+          data: {
+            datasets: [{
+              label: `${yNum} vs ${xNum}`,
+              data: rawData
+                .filter(row => typeof row[xNum] === 'number' && typeof row[yNum] === 'number')
+                .map(row => ({ x: row[xNum], y: row[yNum] })),
+              backgroundColor: 'rgba(59, 130, 246, 0.65)',
+              borderColor: 'rgb(37, 99, 235)'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: true } },
+            scales: {
+              x: { title: { display: true, text: xNum } },
+              y: { title: { display: true, text: yNum } }
+            }
+          }
+        });
+        statusBadge.textContent = 'Scatter chart generated';
+        return;
+      }
+
+      if (type === 'histogram') {
+        const numCol = numericColumns.includes(y) ? y : numericColumns[0];
+        yColumn.value = numCol;
+        const values = rawData.map(row => row[numCol]).filter(v => typeof v === 'number' && !Number.isNaN(v));
+        const bins = createHistogramBins(values, 8);
+
+        chart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: bins.labels,
+            datasets: [{
+              label: `Distribution of ${numCol}`,
+              data: bins.counts,
+              backgroundColor: 'rgba(16, 185, 129, 0.55)',
+              borderColor: 'rgb(5, 150, 105)',
+              borderWidth: 1
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, title: { display: true, text: 'Frequency' } },
+              x: { title: { display: true, text: numCol + ' intervals' } }
+            }
+          }
+        });
+        statusBadge.textContent = 'Histogram generated';
+        return;
+      }
+
+      const labels = rawData.map(row => row[x]);
+      const values = rawData.map(row => row[y]);
+
+      chart = new Chart(ctx, {
+        type: type,
+        data: {
+          labels: labels,
+          datasets: [{
+            label: `${y} by ${x}`,
+            data: values,
+            backgroundColor: [
+              'rgba(59, 130, 246, 0.55)',
+              'rgba(14, 165, 233, 0.55)',
+              'rgba(16, 185, 129, 0.55)',
+              'rgba(250, 204, 21, 0.55)',
+              'rgba(244, 114, 182, 0.55)',
+              'rgba(168, 85, 247, 0.55)',
+              'rgba(251, 146, 60, 0.55)'
+            ],
+            borderColor: [
+              'rgb(37, 99, 235)',
+              'rgb(2, 132, 199)',
+              'rgb(5, 150, 105)',
+              'rgb(202, 138, 4)',
+              'rgb(219, 39, 119)',
+              'rgb(147, 51, 234)',
+              'rgb(234, 88, 12)'
+            ],
+            borderWidth: 1,
+            fill: type === 'line' ? false : true,
+            tension: 0.35
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: true }
+          },
+          scales: (type === 'pie' || type === 'doughnut') ? {} : {
+            y: { beginAtZero: true },
+            x: { ticks: { maxRotation: 60, minRotation: 20 } }
+          }
+        }
+      });
+
+      statusBadge.textContent = `${type.charAt(0).toUpperCase() + type.slice(1)} chart generated`;
+    }
+
+    function createHistogramBins(values, binCount) {
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const range = max - min || 1;
+      const size = range / binCount;
+      const counts = new Array(binCount).fill(0);
+      const labels = [];
+
+      for (let i = 0; i < binCount; i++) {
+        const start = min + i * size;
+        const end = i === binCount - 1 ? max : start + size;
+        labels.push(`${start.toFixed(1)} - ${end.toFixed(1)}`);
+      }
+
+      values.forEach(value => {
+        let index = Math.floor((value - min) / size);
+        if (index >= binCount) index = binCount - 1;
+        counts[index]++;
+      });
+
+      return { labels, counts };
+    }
+  </script>
+</body>
+</html>
